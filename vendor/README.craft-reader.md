@@ -527,6 +527,15 @@ fallibly, and memory that cannot be reserved is refused with `OverflowError::Bit
 `filter::jbig2::tests::the_pixel_limit_given_is_the_one_applied` and
 `decode_limits_tests::a_documents_pixel_limit_reaches_the_jbig2_decoder` in hayro-syntax.
 
+A text region holds as many symbol instances as it declares (a craft-libs patch, labeled
+`Craft patch` in `decode/text.rs`). Upstream refuses a region of more than 10,000 with
+`SymbolError::TooManyInstances`, which drew dense scans blank: a 600 dpi page of text or a
+schematic places 13,000 to 18,000 glyphs. Each instance already pays for its four integers and its
+copy from the decoding work above, so the work bounds a region's instances, as it bounds every other
+item, and a count its data doesn't hold, up to `u32::MAX`, ends there. Instances allocate nothing
+that outlives them. The variant is gone, so `DecodeError::is_limit` no longer lists it. Test:
+`pdfcraft_tests::jbig2_a_text_region_of_more_than_ten_thousand_instances_decodes`.
+
 ## Craft review note: the one direct `unsafe`
 
 `hayro-syntax/src/page.rs` holds the snapshot's only direct `unsafe` block: a

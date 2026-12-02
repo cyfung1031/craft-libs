@@ -328,7 +328,8 @@ fn square_jbig2_dictionary(side: u32, exported: bool) -> Vec<u8> {
     dictionary
 }
 
-/// A text region of `width` × `height` placing symbol 0 of one, Huffman-coded, `instances` of 0 or 1.
+/// A text region of `width` × `height` placing symbol 0 of one, Huffman-coded, `instances` times,
+/// each on a strip of its own one below the last.
 fn jbig2_text_region(width: u32, height: u32, instances: u32) -> Vec<u8> {
     let mut text = jbig2_region_info(width, height);
     text.extend_from_slice(&[0x00, 0x11, 0, 0]); // Huffman, top left; tables B.6, B.8, B.11
@@ -340,7 +341,7 @@ fn jbig2_text_region(width: u32, height: u32, instances: u32) -> Vec<u8> {
     bits.put(0, 1); // symbol 0 is one bit long
     bits.align();
     bits.put(0, 1); // the first strip's T (B.11)
-    if instances > 0 {
+    for _ in 0..instances {
         bits.put(0, 1); // delta T 1 (B.11)
         bits.put(0, 9); // first S 0 (B.6)
         bits.put(0, 1); // symbol 0
@@ -348,6 +349,17 @@ fn jbig2_text_region(width: u32, height: u32, instances: u32) -> Vec<u8> {
     }
     text.extend_from_slice(&bits.bytes);
     text
+}
+
+/// Craft patch: a text region holds as many instances as it declares. A cap of 10,000 drew dense
+/// scans blank, where a 600 dpi page of text places 13,000 to 18,000 glyphs; the decoding work
+/// bounds the instances instead.
+#[test]
+fn jbig2_a_text_region_of_more_than_ten_thousand_instances_decodes() {
+    let mut stream = black_jbig2_page();
+    jbig2_segment(&mut stream, 1, 0, &[], &zero_width_jbig2_dictionary(1, true));
+    jbig2_segment(&mut stream, 2, 6, &[1], &jbig2_text_region(16, 2, 20_000));
+    assert!(jbig2_image_draws(&stream));
 }
 
 /// A 1 × 1 text region placing one instance of symbol 0 of one, refined, Huffman-coded.

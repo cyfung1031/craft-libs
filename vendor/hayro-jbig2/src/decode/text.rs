@@ -86,13 +86,12 @@ pub(crate) fn decode_with(
 ) -> Result<()> {
     let strip_size = header.strip_size();
 
-    // Arbitrarily chosen, but we need some limit to prevent timeouts.
-    const MAX_INSTANCES: u32 = 10_000;
-
-    if header.num_instances > MAX_INSTANCES {
-        bail!(SymbolError::TooManyInstances);
-    }
-
+    // Craft patch: no cap on the instances a region declares. A fixed count refused dense scans
+    // (a 600 dpi page of text places 10,000 to 20,000 glyphs) and drew them blank. Every pass of
+    // the loops below places an instance or ends a strip that placed one, and each instance pays
+    // for its integers and its copy from `work_left` (see `bitmap::MAX_WORK`), so a declared count
+    // the data doesn't hold, up to `u32::MAX`, ends at the work bound. Instances allocate nothing
+    // that outlives them, so the count costs no memory either.
     let mut strip_t = ctx.read_strip_delta_t(strip_size)?.checked_neg().ok_or(OverflowError::PlacementCoordinate)?;
     let mut first_s: i32 = 0;
     let mut instance_count = 0;
